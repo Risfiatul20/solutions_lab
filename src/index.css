@@ -1,0 +1,243 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Halcom Command — shadcn Neutral / Zinc theme.
+ * Surfaces, sidebar, cards, borders, and primary actions are pure Zinc greys.
+ * Green / amber / red semantics are reserved for safety & operational status
+ * (FIT/SESUAI/ONLINE, RETEST/OFFLINE QUEUE, UNFIT/OPEN/SALAH UNIT/LEBIH).
+ * `--info` is intentionally neutralised to Zinc so no blue/cobalt accent leaks
+ * into the primary UI surfaces. Light = :root, Dark = .dark / .theme-dark.
+ */
+
+@layer base {
+  :root {
+    /* Zinc light */
+    --background: 1 0 0;                      /* #ffffff */
+    --foreground: 0.141 0.005 285.823;         /* #09090b */
+    --card: 1 0 0;                             /* #ffffff */
+    --card-foreground: 0.141 0.005 285.823;
+    --popover: 1 0 0;
+    --popover-foreground: 0.141 0.005 285.823;
+    --primary: 0.21 0.006 285.885;             /* #18181b */
+    --primary-foreground: 0.985 0 0;           /* #fafafa */
+    --secondary: 0.967 0.001 286.375;          /* #f4f4f5 */
+    --secondary-foreground: 0.21 0.006 285.885;
+    --muted: 0.967 0.001 286.375;              /* #f4f4f5 */
+    --muted-foreground: 0.552 0.016 285.938;   /* #71717a */
+    --accent: 0.967 0.001 286.375;             /* #f4f4f5 */
+    --accent-foreground: 0.21 0.006 285.885;
+    --destructive: 0.577 0.245 27.325;         /* red-600 */
+    --destructive-foreground: 0.985 0 0;
+    --border: 0.92 0.004 286.32;               /* #e4e4e7 */
+    --input: 0.92 0.004 286.32;
+    --ring: 0.705 0.015 286.067;               /* #a1a1aa */
+    --success: 0.577 0.14 155;                 /* green-600 */
+    --success-foreground: 0.985 0 0;
+    --warning: 0.666 0.145 72;                 /* amber-600 */
+    --warning-foreground: 0.985 0 0;
+    --info: 0.21 0.006 285.885;                /* neutral zinc (no cobalt) */
+    --info-foreground: 0.985 0 0;
+    --sidebar: 0.967 0.001 286.375;            /* #f4f4f5 */
+    --sidebar-foreground: 0.141 0.005 285.823;
+    --sidebar-primary: 0.21 0.006 285.885;
+    --sidebar-primary-foreground: 0.985 0 0;
+    --sidebar-accent: 0.92 0.004 286.32;       /* #e4e4e7 */
+    --sidebar-accent-foreground: 0.141 0.005 285.823;
+    --sidebar-border: 0.92 0.004 286.32;
+    --sidebar-ring: 0.705 0.015 286.067;
+    --radius: 0.625rem;
+    --surface-shadow:
+      0 0 0 1px oklch(0.141 0.005 285.823 / 0.04), 0 1px 2px oklch(0.141 0.005 285.823 / 0.06);
+    --surface-shadow-raised:
+      0 0 0 1px oklch(0.141 0.005 285.823 / 0.05),
+      0 12px 28px -18px oklch(0.141 0.005 285.823 / 0.25);
+    color-scheme: light;
+  }
+
+  /* .dark = app theme; .theme-dark = always-dark subtree (camera HUD, phone, LCD, 3D viewport). */
+  .dark,
+  .theme-dark {
+    /* Zinc dark */
+    --background: 0.141 0.005 285.823;         /* #09090b */
+    --foreground: 0.985 0 0;                   /* #fafafa */
+    --card: 0.21 0.006 285.885;                /* #18181b */
+    --card-foreground: 0.985 0 0;
+    --popover: 0.21 0.006 285.885;
+    --popover-foreground: 0.985 0 0;
+    --primary: 0.985 0 0;                      /* #fafafa */
+    --primary-foreground: 0.21 0.006 285.885;  /* #18181b */
+    --secondary: 0.274 0.006 286.033;          /* #27272a */
+    --secondary-foreground: 0.985 0 0;
+    --muted: 0.274 0.006 286.033;              /* #27272a */
+    --muted-foreground: 0.705 0.015 286.067;   /* #a1a1aa */
+    --accent: 0.274 0.006 286.033;             /* #27272a */
+    --accent-foreground: 0.985 0 0;
+    --destructive: 0.704 0.191 22.216;         /* red-400 */
+    --destructive-foreground: 0.141 0.005 285.823;
+    --border: 0.274 0.006 286.033;             /* #27272a */
+    --input: 0.37 0.013 285.805;               /* #3f3f46 */
+    --ring: 0.552 0.016 285.938;               /* #71717a */
+    --success: 0.765 0.155 155;                /* green-400 */
+    --success-foreground: 0.141 0.005 285.823;
+    --warning: 0.828 0.16 82;                  /* amber-400 */
+    --warning-foreground: 0.141 0.005 285.823;
+    --info: 0.92 0.004 286.32;                 /* neutral zinc (no cobalt) */
+    --info-foreground: 0.141 0.005 285.823;
+    --sidebar: 0.185 0.005 285.885;            /* ~#111113 */
+    --sidebar-foreground: 0.985 0 0;
+    --sidebar-primary: 0.985 0 0;
+    --sidebar-primary-foreground: 0.21 0.006 285.885;
+    --sidebar-accent: 0.274 0.006 286.033;     /* #27272a */
+    --sidebar-accent-foreground: 0.985 0 0;
+    --sidebar-border: 0.274 0.006 286.033;
+    --sidebar-ring: 0.552 0.016 285.938;
+    --surface-shadow:
+      0 0 0 1px oklch(1 0 0 / 0.05), 0 1px 2px oklch(0 0 0 / 0.45);
+    --surface-shadow-raised:
+      0 0 0 1px oklch(1 0 0 / 0.07),
+      0 16px 36px -20px oklch(0 0 0 / 0.8);
+    color-scheme: dark;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    overflow-x: hidden;
+  }
+
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+
+  ::selection {
+    background: oklch(var(--primary) / 0.25);
+  }
+
+  /* Slim scrollbars driven by the theme tokens */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply rounded-full bg-muted-foreground/25;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-muted-foreground/40;
+  }
+}
+
+@layer components {
+  /* Subtle technical dot grid on the page canvas */
+  .bg-command-grid {
+    background-color: oklch(var(--background));
+    background-image: radial-gradient(
+      circle at 1px 1px,
+      oklch(var(--foreground) / 0.07) 1px,
+      transparent 0
+    );
+    background-size: 24px 24px;
+  }
+
+  /* Clean Chronicle card surface */
+  .panel {
+    @apply rounded-xl border border-border bg-card text-card-foreground;
+    box-shadow: var(--surface-shadow);
+  }
+
+  .panel-inset {
+    @apply rounded-lg border border-border/70 bg-muted/40;
+  }
+
+  .micro-label {
+    @apply text-[11px] font-semibold uppercase tracking-wider text-muted-foreground;
+  }
+
+  .kpi-number {
+    @apply font-mono text-3xl font-bold leading-none tracking-tight tabular-nums text-foreground;
+  }
+
+  .tabular {
+    @apply font-mono tabular-nums;
+  }
+
+  /* Semantic glow helpers — driven by the active theme tokens */
+  .glow-emerald {
+    box-shadow:
+      0 0 0 1px oklch(var(--success) / 0.35),
+      0 0 26px -10px oklch(var(--success) / 0.4);
+  }
+  .glow-rose {
+    box-shadow:
+      0 0 0 1px oklch(var(--destructive) / 0.4),
+      0 0 26px -10px oklch(var(--destructive) / 0.45);
+  }
+  .glow-amber {
+    box-shadow:
+      0 0 0 1px oklch(var(--warning) / 0.35),
+      0 0 24px -10px oklch(var(--warning) / 0.4);
+  }
+  .glow-cyan {
+    box-shadow:
+      0 0 0 1px oklch(var(--info) / 0.4),
+      0 0 24px -10px oklch(var(--info) / 0.4);
+  }
+
+  .text-glow-emerald {
+    text-shadow: 0 0 18px oklch(var(--success) / 0.4);
+  }
+  .text-glow-rose {
+    text-shadow: 0 0 18px oklch(var(--destructive) / 0.4);
+  }
+  .text-glow-cyan {
+    text-shadow: 0 0 18px oklch(var(--info) / 0.4);
+  }
+
+  .scanline {
+    background: linear-gradient(
+      to bottom,
+      transparent,
+      rgb(212 212 216 / 0.16) 35%,
+      rgb(212 212 216 / 0.9) 50%,
+      rgb(212 212 216 / 0.16) 65%,
+      transparent
+    );
+  }
+}
+
+/* html5-qrcode hard override — we only want its raw <video>, HUD is ours */
+#uc3-scanner {
+  width: 100% !important;
+  height: 100% !important;
+  border: 0 !important;
+  padding: 0 !important;
+  background: #09090b !important;
+}
+#uc3-scanner video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  display: block !important;
+  border-radius: 0 !important;
+}
+#uc3-scanner > div {
+  border: 0 !important;
+}
+#uc3-scanner img {
+  display: none !important;
+}

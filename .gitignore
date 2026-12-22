@@ -1,0 +1,19 @@
+# dependencies
+node_modules
+
+# build output
+dist
+dist-ssr
+
+# vercel
+.vercel
+
+# env
+.env
+.env.local
+.env.*.local
+
+# logs & local files
+*.log
+*.local
+.DS_Store
