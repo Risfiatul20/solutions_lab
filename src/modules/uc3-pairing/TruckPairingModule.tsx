@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
 import {
+  Bug,
   Camera,
   CameraOff,
   CheckCircle2,
@@ -22,9 +23,16 @@ import { ModuleHeader } from '@/components/layout/ModuleHeader';
 import { TONE_BADGE_CLASS, TONE_GLOW_CLASS, ToneBadge } from '@/components/layout/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn, formatTime } from '@/lib/utils';
-import { normalizeTruckLabel, recognizeTruckLabelFromVideo } from '@/utils/truckLabelOcr';
+import {
+  normalizeTruckLabel,
+  recognizeTruckLabelFromVideo,
+  recognizeTruckLabelFromVideoWithDebug,
+  type TruckLabelDebug,
+  type TruckLabelDetection,
+} from '@/utils/truckLabelOcr';
 import {
   TRUCKS,
   useDemoStore,
@@ -72,6 +80,12 @@ interface CamLast {
   truckId: TruckId;
   raw: string;
   method: 'qr' | 'ocr';
+  at: number;
+}
+
+interface OcrDebugSnapshot {
+  detection: TruckLabelDetection | null;
+  debug: TruckLabelDebug;
   at: number;
 }
 
@@ -386,9 +400,40 @@ export function TruckPairingModule() {
   const [camError, setCamError] = useState<string>('');
   const [camAttempt, setCamAttempt] = useState(0);
   const [camLast, setCamLast] = useState<CamLast | null>(null);
+  const [ocrDebugOn, setOcrDebugOn] = useState(false);
+  const [ocrDebug, setOcrDebug] = useState<OcrDebugSnapshot | null>(null);
 
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const lastAcceptedRef = useRef<{ truckId: TruckId; at: number } | null>(null);
+  const ocrDebugRef = useRef(false);
+  const debugGrayRef = useRef<HTMLCanvasElement | null>(null);
+  const debugBinaryRef = useRef<HTMLCanvasElement | null>(null);
+
+  const handleOcrDebugChange = useCallback((checked: boolean) => {
+    ocrDebugRef.current = checked;
+    setOcrDebugOn(checked);
+    if (!checked) setOcrDebug(null);
+  }, []);
+
+  // Paint the latest diagnostic frame into the two mini canvases. The
+  // ImageData comes from the exact same pipeline pass that produced detection.
+  useEffect(() => {
+    const paint = (canvas: HTMLCanvasElement | null, image: ImageData | null | undefined) => {
+      if (!canvas) return;
+      if (!image) {
+        const ctx = canvas.getContext('2d');
+        ctx?.clearRect(0, 0, canvas.width, canvas.height);
+        return;
+      }
+      if (canvas.width !== image.width || canvas.height !== image.height) {
+        canvas.width = image.width;
+        canvas.height = image.height;
+      }
+      canvas.getContext('2d')?.putImageData(image, 0, 0);
+    };
+    paint(debugGrayRef.current, ocrDebug?.debug.gray);
+    paint(debugBinaryRef.current, ocrDebug?.debug.binary);
+  }, [ocrDebug, ocrDebugOn]);
 
   /* ---------------- Live webcam + QR/label decoding ---------------- */
   useEffect(() => {
@@ -402,6 +447,7 @@ export function TruckPairingModule() {
 
     setCamState('starting');
     setCamError('');
+    setOcrDebug(null);
     lastAcceptedRef.current = null;
 
     const handleDecoded = (decodedText: string, method: 'qr' | 'ocr' = 'qr') => {
@@ -446,11 +492,19 @@ export function TruckPairingModule() {
         const video = document.getElementById(SCANNER_ID)?.querySelector('video');
         if (!video || video.readyState < 2 || !video.videoWidth) return;
 
-        let detection = null;
+        let detection: TruckLabelDetection | null = null;
+        const debugRequested = ocrDebugRef.current;
         try {
-          detection = recognizeTruckLabelFromVideo(video, canvas, context);
+          if (debugRequested) {
+            const analysis = recognizeTruckLabelFromVideoWithDebug(video, canvas, context);
+            detection = analysis?.detection ?? null;
+            setOcrDebug(analysis ? { detection, debug: analysis.debug, at: Date.now() } : null);
+          } else {
+            detection = recognizeTruckLabelFromVideo(video, canvas, context);
+          }
         } catch {
           detection = null;
+          if (debugRequested) setOcrDebug(null);
         }
         if (!detection) {
           ocrCandidate = null;
@@ -562,6 +616,7 @@ export function TruckPairingModule() {
       const wasActive = active;
       active = false;
       stopOcrLoop();
+      setOcrDebug(null);
       const scanner = scannerRef.current;
       scannerRef.current = null;
       if (!scanner) return;
@@ -646,6 +701,18 @@ export function TruckPairingModule() {
         : camLast && activeTruck === camLast.truckId
           ? `Terdeteksi ${camLast.truckId}`
           : 'Mencari kode T-01 / T-02…';
+
+  const debugGlyphsText = ocrDebug
+    ? ocrDebug.debug.glyphs.length
+      ? ocrDebug.debug.glyphs.map((glyph) => `${glyph.kind}·${glyph.score.toFixed(2)}`).join(' → ')
+      : '—'
+    : '—';
+  const debugCandidates = ocrDebug ? ocrDebug.debug.candidates.slice(-3).reverse() : [];
+  const debugStatusText = !ocrDebug
+    ? 'Menunggu frame kamera…'
+    : ocrDebug.detection
+      ? `Terdeteksi ${ocrDebug.detection.truckId} (conf ${ocrDebug.detection.confidence.toFixed(2)})`
+      : ocrDebug.debug.rejectReason ?? 'Belum ada kandidat T-01 / T-02';
 
   return (
     <div className="space-y-5">
@@ -836,6 +903,119 @@ export function TruckPairingModule() {
                 <span className="text-[10px]">Arahkan label ke area scan</span>
               ) : null}
             </div>
+
+            {pairingMode === '3B' ? (
+              <div
+                className="mt-3 rounded-lg border border-border/70 bg-muted/25 px-3 py-2"
+                data-testid="uc3-ocr-debug"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                      <Bug className="h-3.5 w-3.5 shrink-0 text-info" />
+                      Debug OCR
+                      <span className="rounded border border-border/70 px-1.5 py-px font-mono text-[9px] font-medium uppercase tracking-wider text-muted-foreground">
+                        lokal
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">
+                      Default OFF · memakai pipeline OCR yang sama, tanpa request tambahan.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={ocrDebugOn}
+                    onCheckedChange={handleOcrDebugChange}
+                    aria-label="Debug OCR"
+                    data-testid="uc3-ocr-debug-toggle"
+                  />
+                </div>
+
+                {ocrDebugOn ? (
+                  <div
+                    className="mt-2.5 space-y-2 border-t border-border/60 pt-2.5"
+                    data-testid="uc3-ocr-debug-panel"
+                  >
+                    <div className="grid grid-cols-2 gap-2">
+                      <figure className="min-w-0 overflow-hidden rounded-md border border-border/70 bg-black/60">
+                        <canvas
+                          ref={debugGrayRef}
+                          width={320}
+                          height={180}
+                          data-testid="uc3-ocr-debug-gray"
+                          className="block h-20 w-full object-contain sm:h-24"
+                        />
+                        <figcaption className="border-t border-border/60 px-2 py-1 font-mono text-[9px] uppercase tracking-[0.14em] text-muted-foreground">
+                          Grayscale
+                        </figcaption>
+                      </figure>
+                      <figure className="min-w-0 overflow-hidden rounded-md border border-border/70 bg-black/60">
+                        <canvas
+                          ref={debugBinaryRef}
+                          width={320}
+                          height={180}
+                          data-testid="uc3-ocr-debug-binary"
+                          className="block h-20 w-full object-contain [image-rendering:pixelated] sm:h-24"
+                        />
+                        <figcaption className="border-t border-border/60 px-2 py-1 font-mono text-[9px] uppercase tracking-[0.14em] text-muted-foreground">
+                          Adaptive threshold{ocrDebug ? ` · ${ocrDebug.debug.pass}` : ''}
+                        </figcaption>
+                      </figure>
+                    </div>
+
+                    {ocrDebug ? (
+                      <div className="space-y-1.5 font-mono text-[10px] leading-relaxed text-muted-foreground">
+                        <div
+                          className="flex flex-wrap items-center gap-x-3 gap-y-1"
+                          data-testid="uc3-ocr-debug-meta"
+                        >
+                          <span>
+                            Komponen{' '}
+                            <b className="text-foreground">{ocrDebug.debug.rawComponents}</b> mentah ·{' '}
+                            <b className="text-foreground">{ocrDebug.debug.keptComponents}</b> lolos filter
+                          </span>
+                          <span>
+                            Glyph <b className="text-foreground">{ocrDebug.debug.glyphs.length}</b>
+                          </span>
+                          <span>
+                            {ocrDebug.debug.width}×{ocrDebug.debug.height}px
+                          </span>
+                        </div>
+                        <div className="break-words" data-testid="uc3-ocr-debug-glyphs">
+                          <span className="text-foreground/80">Urutan glyph:</span>{' '}
+                          <span className="text-foreground">{debugGlyphsText}</span>
+                        </div>
+                        <div className="space-y-0.5" data-testid="uc3-ocr-debug-candidates">
+                          <span className="text-foreground/80">Kandidat terakhir:</span>
+                          {debugCandidates.length ? (
+                            debugCandidates.map((candidate, idx) => (
+                              <div
+                                key={`${candidate.code}-${idx}`}
+                                className="break-words pl-2 text-muted-foreground"
+                              >
+                                <span className="text-info">{candidate.code}</span> · {candidate.glyphs} ·{' '}
+                                {candidate.reason}
+                              </div>
+                            ))
+                          ) : (
+                            <span className="text-foreground"> —</span>
+                          )}
+                        </div>
+                        <div className="break-words" data-testid="uc3-ocr-debug-status">
+                          <span className="text-foreground/80">Status:</span>{' '}
+                          <span className={cn(ocrDebug.detection ? 'text-success' : 'text-warning')}>
+                            {debugStatusText}
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-muted-foreground">
+                        Menunggu frame kamera untuk dianalisis…
+                      </p>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </CardContent>
         </Card>
 
