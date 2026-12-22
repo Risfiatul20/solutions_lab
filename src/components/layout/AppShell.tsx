@@ -3,6 +3,7 @@ import {
   Activity,
   Menu,
   MoonStar,
+  Monitor,
   PanelLeftClose,
   PanelLeftOpen,
   RotateCcw,
@@ -13,9 +14,17 @@ import {
   X,
 } from 'lucide-react';
 
+import { CabinHeader } from '@/components/layout/CabinHeader';
 import { CommandPalette } from '@/components/layout/CommandPalette';
 import { HardwareInspectorDialog } from '@/components/layout/HardwareInspectorDialog';
-import { MODULE_NAV, MODULE_NAV_BY_ID, type ModuleNavItem } from '@/components/layout/module-nav';
+import {
+  CABIN_NAV,
+  MODULE_NAV,
+  MODULE_NAV_BY_ID,
+  type CabinJobId,
+  type CabinNavItem,
+  type ModuleNavItem,
+} from '@/components/layout/module-nav';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -38,7 +47,7 @@ import { Separator } from '@/components/ui/separator';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { DATA_MODE } from '@/config/integration';
 import { cn } from '@/lib/utils';
-import { useDemoStore, type ModuleId } from '@/store/useDemoStore';
+import { initCrossTabSync, useDemoStore, type ModuleId } from '@/store/useDemoStore';
 
 interface NavBadge {
   label: string;
@@ -178,7 +187,60 @@ function SidebarItem({
   );
 }
 
-export function AppShell({ children }: { children: ReactNode }) {
+function CabinSidebarItem({
+  item,
+  collapsed,
+  onOpenCabin,
+}: {
+  item: CabinNavItem;
+  collapsed: boolean;
+  onOpenCabin: (job: CabinJobId) => void;
+}) {
+  const Icon = item.icon;
+  const button = (
+    <button
+      type="button"
+      onClick={() => onOpenCabin(item.id)}
+      aria-label={item.label}
+      title={item.label}
+      className={cn(
+        'group flex w-full items-center gap-2.5 rounded-md py-2 text-left text-[13px] font-medium text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+        collapsed ? 'justify-center px-2' : 'px-2.5',
+      )}
+    >
+      <Icon className="h-[17px] w-[17px] shrink-0 text-muted-foreground group-hover:text-sidebar-foreground" />
+      {collapsed ? null : (
+        <>
+          <span className="min-w-0 flex-1 truncate">{item.label}</span>
+          <span className="shrink-0 rounded border border-border px-1.5 py-px font-mono text-[9px] font-bold uppercase leading-4 tracking-wide text-muted-foreground">
+            {item.code}
+          </span>
+        </>
+      )}
+    </button>
+  );
+
+  if (!collapsed) return button;
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{button}</TooltipTrigger>
+      <TooltipContent side="right">{item.label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+export function AppShell({
+  children,
+  cabinJob = null,
+  onOpenCabin,
+  onExitCabin,
+}: {
+  children: ReactNode;
+  cabinJob?: CabinJobId | null;
+  onOpenCabin?: (job: CabinJobId) => void;
+  onExitCabin?: () => void;
+}) {
   const activeModule = useDemoStore((s) => s.activeModule);
   const setActiveModule = useDemoStore((s) => s.setActiveModule);
   const theme = useDemoStore((s) => s.theme);
@@ -203,6 +265,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     root.classList.toggle('dark', theme === 'dark');
     root.style.colorScheme = theme;
   }, [theme]);
+
+  // Real-time cross-tab sync: another tab writing localStorage rehydrates this store.
+  useEffect(() => initCrossTabSync(), []);
 
   // Global shortcuts: Ctrl/Cmd+K → command palette, D → toggle theme (ignored while typing or in dialog).
   useEffect(() => {
@@ -262,10 +327,77 @@ export function AppShell({ children }: { children: ReactNode }) {
     setMobileOpen(false);
   };
 
+  const openCabin = (job: CabinJobId) => {
+    setMobileOpen(false);
+    onOpenCabin?.(job);
+  };
+
   const confirmReset = () => {
     resetDemo();
     setResetOpen(false);
   };
+
+  const overlays = (
+    <>
+      <CommandPalette
+        open={commandOpen}
+        onOpenChange={setCommandOpen}
+        onOpenInspector={() => setInspectorOpen(true)}
+        onResetRequest={() => setResetOpen(true)}
+        cabinJob={cabinJob}
+        onOpenCabin={openCabin}
+        onOpenModule={(id) => {
+          setActiveModule(id);
+          if (cabinJob) onExitCabin?.();
+        }}
+      />
+
+      <HardwareInspectorDialog open={inspectorOpen} onOpenChange={setInspectorOpen} />
+
+      {/* ---------------- Reset confirmation dialog ---------------- */}
+      <Dialog open={resetOpen} onOpenChange={setResetOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-lg border border-destructive/30 bg-destructive/10">
+              <RotateCcw className="h-5 w-5 text-destructive" />
+            </div>
+            <DialogTitle>Reset Data Demo?</DialogTitle>
+            <DialogDescription>
+              Log, antrean offline, hasil tes operator, status armada, sesi loading, dan stockpile
+              dikembalikan ke data awal. Tindakan ini tidak dapat dibatalkan.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setResetOpen(false)}>
+              Batal
+            </Button>
+            <Button variant="destructive" onClick={confirmReset}>
+              <RotateCcw className="h-3.5 w-3.5" />
+              Ya, Reset Data
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+
+  if (cabinJob) {
+    return (
+      <TooltipProvider delayDuration={150}>
+        <div className="bg-command-grid flex min-h-[100dvh] flex-col">
+          <CabinHeader
+            job={cabinJob}
+            onSelectJob={openCabin}
+            onExitCabin={() => onExitCabin?.()}
+          />
+          <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-3 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-3 sm:px-5 sm:pt-4">
+            {children}
+          </main>
+        </div>
+        {overlays}
+      </TooltipProvider>
+    );
+  }
 
   return (
     <TooltipProvider delayDuration={150}>
@@ -352,6 +484,25 @@ export function AppShell({ children }: { children: ReactNode }) {
                     collapsed={sidebarCollapsed}
                     badges={badgesFor(item.id)}
                     onNavigate={navigate}
+                  />
+                ))}
+              </div>
+            </div>
+            <div>
+              {sidebarCollapsed ? (
+                <Separator className="mx-auto mb-3 w-8" />
+              ) : (
+                <div className="mb-1.5 px-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Mode Kabin
+                </div>
+              )}
+              <div className="space-y-0.5">
+                {CABIN_NAV.map((item) => (
+                  <CabinSidebarItem
+                    key={item.id}
+                    item={item}
+                    collapsed={sidebarCollapsed}
+                    onOpenCabin={openCabin}
                   />
                 ))}
               </div>
@@ -512,6 +663,18 @@ export function AppShell({ children }: { children: ReactNode }) {
               {isSyncing ? <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" /> : null}
             </div>
 
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 shrink-0 gap-1.5 px-2 sm:px-2.5"
+              onClick={() => openCabin('excavator')}
+              aria-label="Buka Mode Kabin"
+              title="Mode Kabin"
+            >
+              <Monitor className="h-4 w-4" />
+              <span className="hidden md:inline">Mode Kabin</span>
+            </Button>
+
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
@@ -541,39 +704,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </footer>
         </div>
 
-        <CommandPalette
-          open={commandOpen}
-          onOpenChange={setCommandOpen}
-          onOpenInspector={() => setInspectorOpen(true)}
-          onResetRequest={() => setResetOpen(true)}
-        />
-
-        <HardwareInspectorDialog open={inspectorOpen} onOpenChange={setInspectorOpen} />
-
-        {/* ---------------- Reset confirmation dialog ---------------- */}
-        <Dialog open={resetOpen} onOpenChange={setResetOpen}>
-          <DialogContent className="max-w-md">
-            <DialogHeader>
-              <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-lg border border-destructive/30 bg-destructive/10">
-                <RotateCcw className="h-5 w-5 text-destructive" />
-              </div>
-              <DialogTitle>Reset Data Demo?</DialogTitle>
-              <DialogDescription>
-                Log, antrean offline, hasil tes operator, status armada, sesi loading, dan stockpile
-                dikembalikan ke data awal. Tindakan ini tidak dapat dibatalkan.
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setResetOpen(false)}>
-                Batal
-              </Button>
-              <Button variant="destructive" onClick={confirmReset}>
-                <RotateCcw className="h-3.5 w-3.5" />
-                Ya, Reset Data
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        {overlays}
       </div>
     </TooltipProvider>
   );

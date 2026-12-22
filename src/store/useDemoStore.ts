@@ -265,9 +265,14 @@ export const TRUCKS: Record<TruckId, TruckSpec> = {
 
 export const INITIAL_STOCKPILE_VOLUME = 18450;
 
-const FLEET_GPS: Record<FleetId, { lat: number; lng: number }> = {
+export const FLEET_GPS: Record<FleetId, { lat: number; lng: number }> = {
   'DT-017': { lat: -0.8421, lng: 116.7234 },
   'DT-100': { lat: -0.8517, lng: 116.741 },
+};
+
+export const FLEET_SPEED_KMH: Record<FleetId, number> = {
+  'DT-017': 24,
+  'DT-100': 18,
 };
 
 const FLEET_GATE_KM: Record<FleetId, string> = {
@@ -853,7 +858,7 @@ export const useDemoStore = create<DemoState>()(
               : {
                   truckCode: fleetId,
                   sensorType: 'PROXIMITY_24V',
-                  speedKmh: fleetId === 'DT-017' ? 24 : 18,
+                  speedKmh: FLEET_SPEED_KMH[fleetId],
                   tailgateState: door,
                   gps: FLEET_GPS[fleetId],
                   buzzerActive,
@@ -1150,4 +1155,45 @@ export function disposeHardwareConnectivity(): void {
   adapterInstance?.dispose?.();
   adapterInstance = null;
   connectivityStarted = false;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Cross-tab real-time sync via localStorage storage events           */
+/* ------------------------------------------------------------------ */
+
+let crossTabInstance: { storageKey: string; handler: (event: StorageEvent) => void } | null = null;
+
+/**
+ * Keeps every open tab in sync with the persisted Zustand store.
+ * Returns a cleanup function that removes exactly the listener it added.
+ */
+export function initCrossTabSync(): () => void {
+  if (typeof window === 'undefined') return () => undefined;
+
+  // Never attach a duplicate listener (e.g. React StrictMode double-mount).
+  if (crossTabInstance) {
+    window.removeEventListener('storage', crossTabInstance.handler);
+    crossTabInstance = null;
+  }
+
+  const handler = (event: StorageEvent) => {
+    if (event.key !== STORAGE_KEY) return;
+    if (event.storageArea && event.storageArea !== window.localStorage) return;
+    // Zustand's own rehydrate avoids manual JSON parsing and version mismatches.
+    try {
+      void useDemoStore.persist.rehydrate().catch(() => undefined);
+    } catch {
+      /* malformed payload or storage unavailable — keep local state */
+    }
+  };
+
+  crossTabInstance = { storageKey: STORAGE_KEY, handler };
+  window.addEventListener('storage', handler);
+
+  return () => {
+    if (crossTabInstance?.handler === handler) {
+      window.removeEventListener('storage', handler);
+      crossTabInstance = null;
+    }
+  };
 }

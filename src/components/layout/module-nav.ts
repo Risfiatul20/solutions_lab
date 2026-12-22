@@ -1,9 +1,13 @@
 import {
+  ClipboardCheck,
   HeartPulse,
   LayoutDashboard,
+  Monitor,
   Mountain,
   ScanLine,
   ShieldAlert,
+  Tablet,
+  Truck,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -76,4 +80,74 @@ export const MODULE_NAV_BY_ID: Record<ModuleId, ModuleNavItem> = MODULE_NAV.redu
     return acc;
   },
   {} as Record<ModuleId, ModuleNavItem>,
+);
+
+/* ------------------------------------------------------------------ */
+/*  Mode Kabin — employee-facing, one focused screen per job           */
+/* ------------------------------------------------------------------ */
+
+export type CabinJobId = 'excavator' | 'truck' | 'lv' | 'briefing';
+
+export interface CabinNavItem {
+  id: CabinJobId;
+  label: string;
+  /** Compact switcher label */
+  short: string;
+  /** Use-case reference */
+  uc: string;
+  description: string;
+  code: string;
+  icon: LucideIcon;
+  keywords: string;
+}
+
+export const CABIN_NAV: CabinNavItem[] = [
+  {
+    id: 'excavator',
+    label: 'Kabin Excavator',
+    short: 'Excav',
+    uc: 'UC 3',
+    description: 'Bucket Counting & Pairing Truk',
+    code: '3',
+    icon: Monitor,
+    keywords: 'kabin excavator operator bucket counting pairing truk t-01 t-02 ritase',
+  },
+  {
+    id: 'truck',
+    label: 'Kabin Dump Truck',
+    short: 'Truck',
+    uc: 'UC 2 · UC 3',
+    description: 'Pintu Belakang & Status Muatan',
+    code: '2',
+    icon: Truck,
+    keywords: 'kabin dump truck pintu belakang tailgate buzzer open closed pairing muatan',
+  },
+  {
+    id: 'lv',
+    label: 'Tablet Mobil LV',
+    short: 'LV',
+    uc: 'UC 4B',
+    description: 'Mobile LiDAR SLAM Stockpile',
+    code: '4B',
+    icon: Tablet,
+    keywords: 'tablet mobil lv light vehicle mobile lidar slam stockpile volume scan 4b',
+  },
+  {
+    id: 'briefing',
+    label: 'Kiosk Pos Briefing',
+    short: 'Briefing',
+    uc: 'UC 1',
+    description: 'Kesiapan Kerja Operator',
+    code: '1',
+    icon: ClipboardCheck,
+    keywords: 'kiosk pos briefing operator kesiapan kerja pre fatigue pvt biometrik fit retest unfit',
+  },
+];
+
+export const CABIN_NAV_BY_ID: Record<CabinJobId, CabinNavItem> = CABIN_NAV.reduce(
+  (acc, item) => {
+    acc[item.id] = item;
+    return acc;
+  },
+  {} as Record<CabinJobId, CabinNavItem>,
 );

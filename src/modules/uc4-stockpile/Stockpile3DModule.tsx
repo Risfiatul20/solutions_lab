@@ -71,7 +71,7 @@ interface VolumeReadout {
 }
 
 /** Integrates vertex heights and calibrates to the 18.450 m³ shift baseline. */
-function computeVolumes(cut: number): VolumeReadout {
+export function computeVolumes(cut: number): VolumeReadout {
   const dx = PLANE_W / SEG_X;
   const dz = PLANE_D / SEG_Y;
   let sumBase = 0;

@@ -10,8 +10,8 @@ import {
   CommandSeparator,
   CommandShortcut,
 } from '@/components/ui/command';
-import { MODULE_NAV } from '@/components/layout/module-nav';
-import { useDemoStore } from '@/store/useDemoStore';
+import { MODULE_NAV, CABIN_NAV, type CabinJobId } from '@/components/layout/module-nav';
+import { useDemoStore, type ModuleId } from '@/store/useDemoStore';
 import { downloadActivityCsv } from '@/utils/exportCsv';
 
 export function CommandPalette({
@@ -19,11 +19,17 @@ export function CommandPalette({
   onOpenChange,
   onOpenInspector,
   onResetRequest,
+  cabinJob = null,
+  onOpenCabin,
+  onOpenModule,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onOpenInspector: () => void;
   onResetRequest: () => void;
+  cabinJob?: CabinJobId | null;
+  onOpenCabin?: (job: CabinJobId) => void;
+  onOpenModule?: (id: ModuleId) => void;
 }) {
   const activeModule = useDemoStore((s) => s.activeModule);
   const setActiveModule = useDemoStore((s) => s.setActiveModule);
@@ -60,7 +66,12 @@ export function CommandPalette({
               <CommandItem
                 key={item.id}
                 value={`${item.label} ${item.sub} ${item.keywords}`}
-                onSelect={() => run(() => setActiveModule(item.id))}
+                onSelect={() =>
+                  run(() => {
+                    if (onOpenModule) onOpenModule(item.id);
+                    else setActiveModule(item.id);
+                  })
+                }
               >
                 <Icon />
                 <span className="truncate">{item.label}</span>
@@ -70,6 +81,25 @@ export function CommandPalette({
             );
           })}
         </CommandGroup>
+        {onOpenCabin ? (
+          <CommandGroup heading="Mode Kabin">
+            {CABIN_NAV.map((item) => {
+              const Icon = item.icon;
+              return (
+                <CommandItem
+                  key={item.id}
+                  value={`mode kabin ${item.label} ${item.description} ${item.keywords}`}
+                  onSelect={() => run(() => onOpenCabin(item.id))}
+                >
+                  <Icon />
+                  <span className="truncate">{item.label}</span>
+                  {cabinJob === item.id ? <Check className="!text-primary" /> : null}
+                  <CommandShortcut>{item.uc}</CommandShortcut>
+                </CommandItem>
+              );
+            })}
+          </CommandGroup>
+        ) : null}
         <CommandSeparator />
         <CommandGroup heading="Aksi Cepat">
           <CommandItem

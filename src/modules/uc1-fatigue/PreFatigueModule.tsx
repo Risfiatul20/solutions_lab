@@ -84,7 +84,7 @@ const VERDICT_META: Record<
   },
 };
 
-function pvtVerdict(
+export function pvtVerdict(
   avgMs: number,
   lapses: number,
   falseStarts: number,
