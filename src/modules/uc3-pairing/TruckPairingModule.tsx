@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn, formatTime } from '@/lib/utils';
+import { normalizeTruckLabel, recognizeTruckLabelFromVideo } from '@/utils/truckLabelOcr';
 import {
   TRUCKS,
   useDemoStore,
@@ -39,6 +40,9 @@ import {
 const SCANNER_ID = 'uc3-scanner';
 /** Anti-flicker guard: minimum gap between accepted camera detections. */
 const DEBOUNCE_MS = 1500;
+/** Local label OCR cadence and consecutive-frame confirmation. */
+const OCR_INTERVAL_MS = 180;
+const OCR_CONFIRM_FRAMES = 2;
 
 /** Serializes camera teardown vs. next mount so getUserMedia never overlaps an old stream. */
 let cameraReleaseQueue: Promise<void> = Promise.resolve();
@@ -67,15 +71,13 @@ type CamState = 'starting' | 'active' | 'error';
 interface CamLast {
   truckId: TruckId;
   raw: string;
+  method: 'qr' | 'ocr';
   at: number;
 }
 
-/** Accepts plain labels ("T-01"), compact codes ("T01") and JSON/URL payloads. */
+/** Accepts QR/JSON payloads and OCR-looking variants ("TO1", "T-O1", "T 01", "T-0I"). */
 function parseTruckCode(raw: string): TruckId | null {
-  const compact = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (compact.includes('T01')) return 'T-01';
-  if (compact.includes('T02')) return 'T-02';
-  return null;
+  return normalizeTruckLabel(raw);
 }
 
 function friendlyCameraError(err: unknown): string {
@@ -395,12 +397,14 @@ export function TruckPairingModule() {
     let startPending = false;
     let lastErr: unknown = 'Kamera tidak tersedia';
     let instance: Html5Qrcode | null = null;
+    let ocrTimer: number | null = null;
+    let ocrCandidate: { truckId: TruckId; count: number } | null = null;
 
     setCamState('starting');
     setCamError('');
     lastAcceptedRef.current = null;
 
-    const handleDecoded = (decodedText: string) => {
+    const handleDecoded = (decodedText: string, method: 'qr' | 'ocr' = 'qr') => {
       if (cancelled) return;
       const truckId = parseTruckCode(decodedText);
       if (!truckId) return;
@@ -410,12 +414,67 @@ export function TruckPairingModule() {
       // Debounce: ignore any detection inside the 1.5 s cooldown window.
       if (last && now - last.at < DEBOUNCE_MS) return;
       lastAcceptedRef.current = { truckId, at: now };
-      setCamLast({ truckId, raw: decodedText, at: Date.now() });
+      setCamLast({ truckId, raw: decodedText, method, at: Date.now() });
 
       const current = useDemoStore.getState().pairing;
       if (current.activeTruck !== truckId) {
         useDemoStore.getState().lockTruck(truckId);
       }
+    };
+
+    /**
+     * Local label OCR loop (3B only): draws raw video frames to an offscreen
+     * canvas every ~180 ms, requires two matching frames, then feeds the same
+     * debounce/lock path as QR decoding. Runs entirely in-browser.
+     */
+    const startOcrLoop = () => {
+      if (ocrTimer !== null) return;
+      const canvas = document.createElement('canvas');
+      const maybeContext = canvas.getContext('2d', { willReadFrequently: true });
+      if (!maybeContext) return;
+      const context: CanvasRenderingContext2D = maybeContext;
+
+      function tick() {
+        ocrTimer = null;
+        if (cancelled || !active) return;
+        ocrTimer = window.setTimeout(tick, OCR_INTERVAL_MS);
+
+        if (useDemoStore.getState().pairingMode !== '3B' || document.hidden) {
+          ocrCandidate = null;
+          return;
+        }
+        const video = document.getElementById(SCANNER_ID)?.querySelector('video');
+        if (!video || video.readyState < 2 || !video.videoWidth) return;
+
+        let detection = null;
+        try {
+          detection = recognizeTruckLabelFromVideo(video, canvas, context);
+        } catch {
+          detection = null;
+        }
+        if (!detection) {
+          ocrCandidate = null;
+          return;
+        }
+        if (ocrCandidate && ocrCandidate.truckId === detection.truckId) {
+          ocrCandidate.count += 1;
+        } else {
+          ocrCandidate = { truckId: detection.truckId, count: 1 };
+        }
+        if (ocrCandidate.count >= OCR_CONFIRM_FRAMES) {
+          handleDecoded(detection.truckId, 'ocr');
+        }
+      }
+
+      ocrTimer = window.setTimeout(tick, OCR_INTERVAL_MS);
+    };
+
+    const stopOcrLoop = () => {
+      if (ocrTimer !== null) {
+        window.clearTimeout(ocrTimer);
+        ocrTimer = null;
+      }
+      ocrCandidate = null;
     };
 
     const tryStart = async (facingMode: 'environment' | 'user'): Promise<boolean> => {
@@ -441,7 +500,7 @@ export function TruckPairingModule() {
             aspectRatio: 1.777,
             disableFlip: false,
           },
-          handleDecoded,
+          (decodedText) => handleDecoded(decodedText, 'qr'),
           () => undefined,
         );
       } catch (err) {
@@ -476,8 +535,12 @@ export function TruckPairingModule() {
       }
       await cameraReleaseQueue;
       if (cancelled) return;
-      let ok = await tryStart('environment');
-      if (!ok && !cancelled) ok = await tryStart('user');
+      // Phones / tablets use the rear camera first; laptops default to the webcam.
+      const preferEnvironment =
+        typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+      const preferred = preferEnvironment ? 'environment' : 'user';
+      let ok = await tryStart(preferred);
+      if (!ok && !cancelled) ok = await tryStart(preferred === 'environment' ? 'user' : 'environment');
       if (cancelled) {
         if (ok && instance) releaseCamera(instance, true);
         return;
@@ -485,6 +548,7 @@ export function TruckPairingModule() {
       if (ok) {
         active = true;
         setCamState('active');
+        startOcrLoop();
       } else {
         setCamState('error');
         setCamError(friendlyCameraError(lastErr));
@@ -495,10 +559,13 @@ export function TruckPairingModule() {
 
     return () => {
       cancelled = true;
+      const wasActive = active;
+      active = false;
+      stopOcrLoop();
       const scanner = scannerRef.current;
       scannerRef.current = null;
       if (!scanner) return;
-      if (active) {
+      if (wasActive) {
         releaseCamera(scanner, true);
       } else if (!startPending) {
         releaseCamera(scanner, false);
@@ -568,6 +635,17 @@ export function TruckPairingModule() {
   const target = spec?.target ?? 0;
   const haulsToday = logs.filter((l) => l.module === 'UC3' && l.status === 'SESUAI').length;
   const nextBucketFinishes = !!spec && !complete && fillCount + 1 >= spec.target;
+  const cameraDenied = camState === 'error' && /izin|ditolak|permission|notallowed/i.test(camError);
+  const scanStatus =
+    camState === 'starting'
+      ? 'Menghubungkan kamera…'
+      : camState === 'error'
+        ? cameraDenied
+          ? 'Kamera ditolak — izinkan akses lalu coba lagi.'
+          : 'Kamera tidak tersedia — gunakan hotkey.'
+        : camLast && activeTruck === camLast.truckId
+          ? `Terdeteksi ${camLast.truckId}`
+          : 'Mencari kode T-01 / T-02…';
 
   return (
     <div className="space-y-5">
@@ -704,7 +782,9 @@ export function TruckPairingModule() {
                   <div className="text-sm font-semibold text-foreground">
                     {camState === 'starting'
                       ? 'Menghubungkan kamera…'
-                      : 'Kamera tidak tersedia — mode fallback aktif'}
+                      : cameraDenied
+                        ? 'Kamera ditolak — mode fallback aktif'
+                        : 'Kamera tidak tersedia — mode fallback aktif'}
                   </div>
                   <p className="max-w-sm text-xs leading-relaxed text-muted-foreground">
                     {camState === 'starting'
@@ -731,14 +811,29 @@ export function TruckPairingModule() {
             </div>
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
-              <span className="flex items-center gap-1.5">
-                <ScanLine className="h-3.5 w-3.5 shrink-0 text-info" />
-                Arahkan label T-01 / T-02 ke area scan.
+              <span
+                role="status"
+                aria-live="polite"
+                data-testid="uc3-scan-status"
+                className={cn(
+                  'flex items-center gap-1.5 font-medium',
+                  camState === 'active' ? 'text-info' : camState === 'error' ? 'text-warning' : '',
+                )}
+              >
+                {camState === 'starting' ? (
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                ) : (
+                  <ScanLine className="h-3.5 w-3.5 shrink-0" />
+                )}
+                {scanStatus}
               </span>
               {camLast ? (
                 <span className="tabular text-[10px] text-info/90">
-                  Terakhir dibaca: {camLast.truckId} · {formatTime(new Date(camLast.at).toISOString())}
+                  Terakhir: {camLast.truckId} · {camLast.method === 'ocr' ? 'OCR lokal' : 'QR'} ·{' '}
+                  {formatTime(new Date(camLast.at).toISOString())}
                 </span>
+              ) : camState === 'active' ? (
+                <span className="text-[10px]">Arahkan label ke area scan</span>
               ) : null}
             </div>
           </CardContent>
