@@ -593,7 +593,10 @@ export function CentralDashboard() {
                       </TableCell>
 
                       <TableCell>
-                        <span className="tabular block truncate text-xs font-medium text-foreground" title={log.unit}>
+                        <span
+                          className="tabular block break-words text-xs font-medium leading-snug text-foreground"
+                          title={log.unit}
+                        >
                           {log.unit}
                         </span>
                       </TableCell>

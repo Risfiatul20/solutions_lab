@@ -524,7 +524,7 @@ export function BriefingKioskCabinView() {
             <StatusIcon className={cn('h-7 w-7', statusKey === 'UNFIT' && 'animate-pulse')} />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[11px] font-semibold uppercase tracking-wider opacity-75">
+            <div className="break-words text-[11px] font-semibold uppercase leading-snug tracking-wider opacity-75">
               {selectedOperator.name} · {selectedOperator.role}
             </div>
             <div className="mt-0.5 text-4xl font-extrabold leading-none tracking-tight sm:text-5xl">
@@ -626,10 +626,10 @@ export function BriefingKioskCabinView() {
                   {op.initials}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold text-foreground">
+                  <span className="block break-words text-sm font-semibold leading-snug text-foreground">
                     {op.name}
                   </span>
-                  <span className="block truncate text-[10px] text-muted-foreground">
+                  <span className="block break-words text-[10px] leading-snug text-muted-foreground">
                     {op.role} · {op.shift}
                   </span>
                 </span>

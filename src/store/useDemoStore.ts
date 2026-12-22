@@ -201,41 +201,41 @@ export const OPERATORS: Operator[] = [
   {
     id: 'OP-001',
     rfid: '7A3F-91C2',
-    name: 'Budi Santoso',
+    name: 'Yuni Permata Sari',
     role: 'Operator Excavator',
     shift: 'Shift A · Pagi',
     baselineMs: 268,
-    initials: 'BS',
+    initials: 'YP',
     vitals: { spo2: 98, hr: 72, hrv: 58, pupilLeft: 3.1, pupilRight: 3.1, redness: 'Tidak ada' },
   },
   {
     id: 'OP-002',
     rfid: '4B8D-22E7',
-    name: 'Rizky Pratama',
+    name: 'Nazwa Khairani',
     role: 'Operator Dump Truck',
     shift: 'Shift A · Pagi',
     baselineMs: 292,
-    initials: 'RP',
+    initials: 'NK',
     vitals: { spo2: 97, hr: 80, hrv: 44, pupilLeft: 3.0, pupilRight: 3.0, redness: 'Tidak ada' },
   },
   {
     id: 'OP-003',
     rfid: '9C1E-65A4',
-    name: 'Andi Saputra',
+    name: 'Risfiatul Adawiyah',
     role: 'Operator Dozer',
     shift: 'Shift B · Siang',
     baselineMs: 318,
-    initials: 'AS',
+    initials: 'RA',
     vitals: { spo2: 95, hr: 94, hrv: 24, pupilLeft: 3.4, pupilRight: 3.4, redness: 'Ringan' },
   },
   {
     id: 'OP-004',
     rfid: '2F6A-08B1',
-    name: 'Joko Susilo',
+    name: 'Ibnu Ardhian',
     role: 'Operator Hauling',
     shift: 'Shift B · Siang',
     baselineMs: 285,
-    initials: 'JS',
+    initials: 'IA',
     vitals: { spo2: 93, hr: 106, hrv: 17, pupilLeft: 4.1, pupilRight: 3.2, redness: 'Sedang' },
   },
 ];
@@ -345,6 +345,18 @@ const TONE_BY_STATUS: Record<FatigueStatus, Tone> = {
   UNFIT: 'rose',
 };
 
+/** Legacy dummy operator names persisted by older localStorage versions. */
+const LEGACY_OPERATOR_NAMES: Record<string, string> = {
+  ['\u0042udi \u0053antoso']: 'Yuni Permata Sari',
+  ['\u0052izky \u0050ratama']: 'Nazwa Khairani',
+  ['\u0041ndi \u0053aputra']: 'Risfiatul Adawiyah',
+  ['\u004aoko \u0053usilo']: 'Ibnu Ardhian',
+};
+
+function modernizeOperatorName(name: string): string {
+  return LEGACY_OPERATOR_NAMES[name] ?? name;
+}
+
 /* ------------------------------------------------------------------ */
 /*  Seed data                                                          */
 /* ------------------------------------------------------------------ */
@@ -385,7 +397,7 @@ function createSeed(): SeedSlice {
       timestamp: iso(38),
       module: 'UC1',
       moduleLabel: MODULE_META.UC1.name,
-      unit: 'Budi Santoso',
+      unit: 'Yuni Permata Sari',
       detail: 'PVT 5 stimulus — rata-rata 274 ms (baseline 268 ms), 0 lapse, 0 false start · FIT',
       status: 'FIT',
       tone: 'emerald',
@@ -412,7 +424,7 @@ function createSeed(): SeedSlice {
       timestamp: iso(84),
       module: 'UC1',
       moduleLabel: MODULE_META.UC1.name,
-      unit: 'Rizky Pratama',
+      unit: 'Nazwa Khairani',
       detail: 'Biometric — SpO2 97%, HR 80 bpm, HRV 44 ms · FIT',
       status: 'FIT',
       tone: 'emerald',
@@ -439,7 +451,7 @@ function createSeed(): SeedSlice {
       timestamp: iso(128),
       module: 'UC1',
       moduleLabel: MODULE_META.UC1.name,
-      unit: 'Andi Saputra',
+      unit: 'Risfiatul Adawiyah',
       detail: 'Biometric — SpO2 95%, HR 94 bpm, HRV 24 ms · ISTIRAHAT (RETEST)',
       status: 'RETEST',
       tone: 'amber',
@@ -457,7 +469,7 @@ function createSeed(): SeedSlice {
       timestamp: iso(170),
       module: 'UC1',
       moduleLabel: MODULE_META.UC1.name,
-      unit: 'Joko Susilo',
+      unit: 'Ibnu Ardhian',
       detail: 'PVT 5 stimulus — rata-rata 548 ms, 2 lapse · UNFIT',
       status: 'UNFIT',
       tone: 'rose',
@@ -473,26 +485,26 @@ function createSeed(): SeedSlice {
     }),
   ];
 
-  const budi = op('OP-001');
-  const rizky = op('OP-002');
-  const andi = op('OP-003');
-  const joko = op('OP-004');
+  const yuni = op('OP-001');
+  const nazwa = op('OP-002');
+  const risfiatul = op('OP-003');
+  const ibnu = op('OP-004');
 
   const fatigueByOperator: Record<string, FatigueResult> = {
-    [budi.id]: {
-      operatorId: budi.id,
-      operatorName: budi.name,
+    [yuni.id]: {
+      operatorId: yuni.id,
+      operatorName: yuni.name,
       status: 'FIT',
       method: 'PVT',
       avgMs: 274,
       lapses: 0,
       falseStarts: 0,
-      baselineMs: budi.baselineMs,
+      baselineMs: yuni.baselineMs,
       timestamp: iso(38),
     },
-    [rizky.id]: {
-      operatorId: rizky.id,
-      operatorName: rizky.name,
+    [nazwa.id]: {
+      operatorId: nazwa.id,
+      operatorName: nazwa.name,
       status: 'FIT',
       method: 'Biometric',
       spo2: 97,
@@ -500,9 +512,9 @@ function createSeed(): SeedSlice {
       hrv: 44,
       timestamp: iso(84),
     },
-    [andi.id]: {
-      operatorId: andi.id,
-      operatorName: andi.name,
+    [risfiatul.id]: {
+      operatorId: risfiatul.id,
+      operatorName: risfiatul.name,
       status: 'RETEST',
       method: 'Biometric',
       spo2: 95,
@@ -510,15 +522,15 @@ function createSeed(): SeedSlice {
       hrv: 24,
       timestamp: iso(128),
     },
-    [joko.id]: {
-      operatorId: joko.id,
-      operatorName: joko.name,
+    [ibnu.id]: {
+      operatorId: ibnu.id,
+      operatorName: ibnu.name,
       status: 'UNFIT',
       method: 'PVT',
       avgMs: 548,
       lapses: 2,
       falseStarts: 0,
-      baselineMs: joko.baselineMs,
+      baselineMs: ibnu.baselineMs,
       timestamp: iso(170),
     },
   };
@@ -1058,7 +1070,7 @@ export const useDemoStore = create<DemoState>()(
     },
     {
       name: STORAGE_KEY,
-      version: 2,
+      version: 3,
       partialize: (state): PersistedDemoState => ({
         activeModule: state.activeModule,
         theme: state.theme,
@@ -1080,7 +1092,7 @@ export const useDemoStore = create<DemoState>()(
           isOffline?: boolean;
           pairing?: Partial<PairingState>;
         };
-        const logs = (p.logs ?? []).map((log) => {
+        const migrateLog = (log: LogEntry): LogEntry => {
           let status = log.status as string;
           if (status === 'NEED REST') status = 'RETEST';
           if (status === 'COMPLETED') status = 'SESUAI';
@@ -1089,12 +1101,31 @@ export const useDemoStore = create<DemoState>()(
             .replace(/NEED REST/g, 'RETEST')
             .replace(/READY TO HAUL/g, 'SESUAI')
             .replace(/Synced from Offline/g, 'Synced Offline');
-          return { ...log, status: status as LogStatus, detail };
-        });
+          return {
+            ...log,
+            unit: modernizeOperatorName(log.unit),
+            status: status as LogStatus,
+            detail,
+          };
+        };
+        const logs = (p.logs ?? []).map(migrateLog);
+        const offlineQueue = p.offlineQueue?.map(migrateLog);
+        let fatigueByOperator: Record<string, FatigueResult> | undefined;
+        if (p.fatigueByOperator) {
+          fatigueByOperator = {};
+          for (const [id, result] of Object.entries(p.fatigueByOperator)) {
+            fatigueByOperator[id] = {
+              ...result,
+              operatorName: modernizeOperatorName(result.operatorName),
+            };
+          }
+        }
         delete p.isOffline;
         return {
           ...p,
           logs,
+          ...(offlineQueue !== undefined ? { offlineQueue } : {}),
+          ...(fatigueByOperator !== undefined ? { fatigueByOperator } : {}),
           pairingMode: p.pairingMode ?? '3B',
           pairing: {
             activeTruck: p.pairing?.activeTruck ?? null,

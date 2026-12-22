@@ -1146,7 +1146,7 @@ export function PreFatigueModule() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm font-semibold leading-tight text-foreground">
+                          <div className="break-words text-sm font-semibold leading-tight text-foreground">
                             {op.name}
                           </div>
                           <div className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
@@ -1199,11 +1199,12 @@ export function PreFatigueModule() {
                     Hasil otomatis tercatat di log.
                   </CardDescription>
                 </div>
-                <TabsList>
+                <TabsList className="grid h-auto w-full grid-cols-1 gap-1 sm:inline-flex sm:h-10 sm:w-auto">
                   <TabsTrigger
                     value="pvt"
                     title="Psychomotor Vigilance Task"
                     aria-label="1A · Desktop PVT Terminal — Psychomotor Vigilance Task"
+                    className="w-full sm:w-auto"
                   >
                     <Timer className="h-3.5 w-3.5" />
                     1A · Desktop PVT Terminal
@@ -1212,6 +1213,7 @@ export function PreFatigueModule() {
                     value="biometric"
                     title="SpO2, HR, HRV & Pupil Opsional"
                     aria-label="1B · Biometric Vital-Sign Station — SpO2, HR, HRV & Pupil Opsional"
+                    className="w-full sm:w-auto"
                   >
                     <HeartPulse className="h-3.5 w-3.5" />
                     1B · Biometric Vital-Sign Station
@@ -1281,7 +1283,9 @@ export function PreFatigueModule() {
                         {op.initials}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-xs font-semibold text-foreground">{op.name}</div>
+                        <div className="break-words text-xs font-semibold leading-snug text-foreground">
+                          {op.name}
+                        </div>
                         <div className="truncate text-[10px] text-muted-foreground">
                           {res
                             ? `${res.method === 'PVT' ? `PVT ${res.avgMs} ms` : `Biometric ${res.spo2}% / ${res.hr} bpm`} · ${formatTime(res.timestamp)}`
